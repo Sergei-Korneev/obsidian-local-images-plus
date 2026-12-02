@@ -489,6 +489,23 @@ export default class SettingTab extends PluginSettingTab {
       });
 
     new Setting(elProcessing)
+      .setName(translate("Frontmatter exclude property"))
+      .setDesc(
+        translate(
+          "Skip a note when this frontmatter property is true, for example lip-exclude: true. Automatic processing, paste, and batch localization skip the note. Download this image still works. Leave the name empty to disable."
+        )
+      )
+      .addText((text) =>
+        text
+          .setPlaceholder("lip-exclude")
+          .setValue(this.plugin.settings.fmExcludeProperty)
+          .onChange(async (value) => {
+            this.plugin.settings.fmExcludeProperty = value.trim();
+            await this.plugin.saveSettings();
+          })
+      );
+
+    new Setting(elProcessing)
       .setName(translate("Image Quality"))
       .setDesc(translate("Image quality selection (30 to 100)."))
       .addText((text) =>
