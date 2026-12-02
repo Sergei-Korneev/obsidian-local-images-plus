@@ -91,6 +91,16 @@ or
 
 ```Localize attachments for all your notes (plugin folder)``` - will be processed all the pages in your vault, that corresponds to **Include** parameter in the plugin's settings and attachments will be saved in the folder(s) preconfigured in the plugin settings.
 
+To skip a single note, set the frontmatter property named in **Frontmatter exclude property** (default `lip-exclude`):
+
+```yaml
+---
+lip-exclude: true
+---
+```
+
+Automatic processing, paste, and batch localization leave that note unchanged. **Download this image** still works.
+
 
 
 **NOTE: This plugin can change all your notes at once, so you should consider doing backups of your files periodically.**
