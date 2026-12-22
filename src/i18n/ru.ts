@@ -2,10 +2,10 @@ export default {
   "Show notifications": "Показывать уведомления",
   "Show notifications when pages were processed.":
     "Показывать уведомления при обработке страниц.",
-  "Context menu: download single image":
-    "Контекстное меню: скачать отдельное изображение",
-  "Show 'Download this image' when right-clicking a remote image in Live Preview. Downloads only that image and replaces its link.":
-    "Показывать 'Скачать это изображение' при правой кнопке мыши на удалённом изображении в режиме Live Preview. Скачивает только это изображение и заменяет его ссылку.",
+  "Context menu: download single file":
+    "Контекстное меню: скачать отдельный файл",
+  "Show 'Download this file' when right-clicking a remote file in Live Preview. Downloads only that file and replaces its link.":
+    "Показывать 'Скачать этот файл' при нажатии правой кнопкой мыши на удалённом файле в режиме Live Preview. Скачивает только этот файл и заменяет его ссылку.",
   "Disable additional commands": "Отключить дополнительные команды",
   "Do not show additional commands in command palette. Reload the plugin in settings to take effect (turn off/on).":
     "Не показывать дополнительные команды в палитре команд. Перезагрузите плагин в настройках для вступления в силу (выкл/вкл).",
@@ -211,7 +211,7 @@ export default {
   "Enjoying this plugin?": "Нравится этот плагин?",
   "Searching for orphaned attachments...": "Поиск осиротевших вложений...",
   "Searching": "Поиск",
-  "Download this image": "Скачать это изображение",
+  "Download this file": "Скачать этот файл",
   "Convert HTML to Markdown": "Конвертировать HTML в Markdown",
   "Convert HTML content to Markdown before processing attachments. The entire note is converted first, then attachments are searched as usual. A notification is shown when conversion occurs.": "Конвертировать HTML-содержимое в Markdown перед обработкой вложений. Сначала заметка конвертируется целиком, затем вложения ищутся как обычно. При конвертации показывается уведомление.",
   "Note was converted from HTML to Markdown.": "Заметка была конвертирована из HTML в Markdown.",

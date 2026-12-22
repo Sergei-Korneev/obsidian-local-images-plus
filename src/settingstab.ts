@@ -95,10 +95,10 @@ export default class SettingTab extends PluginSettingTab {
       );
 
     new Setting(elInterface)
-      .setName(translate("Context menu: download single image"))
+      .setName(translate("Context menu: download single file"))
       .setDesc(
         translate(
-          "Show 'Download this image' when right-clicking a remote image in Live Preview. Downloads only that image and replaces its link."
+          "Show 'Download this file' when right-clicking a remote file in Live Preview. Downloads only that file and replaces its link."
         )
       )
       .addToggle((toggle) =>

@@ -11,6 +11,10 @@ import {
 } from "obsidian";
 
 import SettingTab from "./settingstab";
+import {
+  attachmentDirForNote,
+  replaceAttachmentFolderInLinks,
+} from "./noteRename";
 
 import {
   imageTagProcessor,
@@ -203,7 +207,7 @@ export default class LocalImagesPlugin extends Plugin {
       if (src && file && plugin.settings.contextMenuDownload) {
         this.addItem((item: MenuItem) => {
           item
-            .setTitle(translate("Download this image"))
+            .setTitle(translate("Download this file"))
             .setSection("image")
             .setIcon("download")
             .onClick(() => {
@@ -286,18 +290,17 @@ export default class LocalImagesPlugin extends Plugin {
         return;
       }
 
-      let oldRootdir = this.settings.mediaRootDir;
+      const oldRootdir = attachmentDirForNote(
+        this.settings.mediaRootDir,
+        path.parse(oldPath)?.name
+      );
 
       if (
-        path.basename(oldRootdir).includes("${notename}") &&
-        !oldRootdir.includes("${date}")
+        path.basename(this.settings.mediaRootDir).includes("${notename}") &&
+        !this.settings.mediaRootDir.includes("${date}")
       ) {
-        oldRootdir = oldRootdir.replace(
-          "${notename}",
-          path.parse(oldPath)?.name
-        );
-        let newRootDir = oldRootdir.replace(
-          path.parse(oldPath)?.name,
+        const newRootDir = attachmentDirForNote(
+          this.settings.mediaRootDir,
           path.parse(file.path)?.name
         );
         let newRootDir_ = newRootDir;
@@ -320,14 +323,19 @@ export default class LocalImagesPlugin extends Plugin {
           logError(e);
           return;
         }
-        let content = await this.app.vault.cachedRead(file);
-        content = content
-          .replaceAll(
-            "](" + encodeURI(oldRootdir),
-            "](" + encodeURI(newRootDir)
-          )
-          .replaceAll("[" + oldRootdir, "[" + newRootDir);
-        void this.app.vault.modify(file, content);
+        try {
+          const content = await this.app.vault.read(file);
+          const updatedContent = replaceAttachmentFolderInLinks(
+            content,
+            oldRootdir,
+            newRootDir
+          );
+          if (updatedContent !== content) {
+            await this.app.vault.modify(file, updatedContent);
+          }
+        } catch (e) {
+          displayError(e instanceof Error ? e : String(e), file);
+        }
       }
     });
 
