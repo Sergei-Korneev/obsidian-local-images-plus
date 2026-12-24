@@ -55,6 +55,11 @@ export default {
   "Excluded folders": "排除文件夹",
   "Excluded folders. New files in these folders will not be processed automatically.":
     "排除文件夹。这些文件夹中的新文件不会被自动处理。",
+  "Frontmatter exclude property": "Frontmatter 排除属性",
+  "Skip a note when this frontmatter property is true, for example lip-exclude: true. Automatic processing, paste, and batch localization skip the note. Download this image still works. Leave the name empty to disable.":
+    "当这篇笔记的该属性为 true 时跳过，例如 lip-exclude: true。自动处理、粘贴和批量本地化都会跳过。右键下载单张图片仍然可用。属性名留空则关闭。",
+  "This note is excluded by frontmatter property '{p}'.":
+    "这篇笔记被 frontmatter 属性「{p}」排除。",
   "Image Quality": "图片质量",
   "Image quality selection (30 to 100).": "图片质量选择 (30 到 100)。",
   "File size lower limit in Kb": "文件大小下限 (KB)",

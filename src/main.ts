@@ -50,6 +50,7 @@ import {
   ParsedLink,
   MarkdownLinkParser,
 } from "./utils";
+import { isNoteExcluded } from "./noteExclude";
 import { translate } from "./i18n/index";
 
 import {
@@ -225,7 +226,8 @@ export default class LocalImagesPlugin extends Plugin {
 
       if (
         this.ExemplaryOfMD(file.path) &&
-        !this.ThePathExcluded(String(file.parent?.path))
+        !this.ThePathExcluded(String(file.parent?.path)) &&
+        !this.NoteExcluded(file)
       ) {
         void this.onMdCreateFunc(file);
       } else {
@@ -349,6 +351,7 @@ export default class LocalImagesPlugin extends Plugin {
         !file ||
         !(file instanceof TFile) ||
         this.ThePathExcluded(String(file.parent?.path)) ||
+        this.NoteExcluded(file) ||
         !this.ExemplaryOfMD(file.path)
       ) {
         return;
@@ -585,7 +588,7 @@ export default class LocalImagesPlugin extends Plugin {
     file: TFile,
     defaultdir: boolean = false
   ): Promise<string | null> {
-    if (file == null) {
+    if (file == null || this.NoteExcluded(file)) {
       return null;
     }
     if (this.processingFiles.has(file.path)) {
@@ -759,6 +762,14 @@ export default class LocalImagesPlugin extends Plugin {
           this.Notify(translate("Cannot get current note/canvas!"));
           return;
         }
+        if (this.NoteExcluded(activeFile)) {
+          this.Notify(
+            translate("This note is excluded by frontmatter property '{p}'.", [
+              this.settings.fmExcludeProperty,
+            ])
+          );
+          return;
+        }
         await this.processPage(activeFile, defaultdir);
       } catch (e) {
         this.Notify(translate("Please select a note or click inside selected note in canvas."));
@@ -780,6 +791,9 @@ export default class LocalImagesPlugin extends Plugin {
 
     for (const [index, file] of files.entries()) {
       if (this.ExemplaryOfMD(file.path)) {
+        if (this.NoteExcluded(file)) {
+          continue;
+        }
         if (notice) {
           //setMessage() is undeclared but factically existing, so ignore the TS error  //@ts-expect-error
           notice.setMessage(
@@ -838,7 +852,7 @@ export default class LocalImagesPlugin extends Plugin {
         return;
       }
 
-      if (this.ThePathExcluded(String(activeFile.parent?.path))) {
+      if (this.ThePathExcluded(String(activeFile.parent?.path)) || this.NoteExcluded(activeFile)) {
         return;
       }
 
@@ -1380,6 +1394,14 @@ export default class LocalImagesPlugin extends Plugin {
     return (
       pat.match(includeRegex) != null &&
       trimAny(this.settings.ExcludedFoldersList, [" "]).length != 0
+    );
+  }
+
+  private NoteExcluded(file: TFile): boolean {
+    if (!file || !(file instanceof TFile)) return false;
+    return isNoteExcluded(
+      this.app.metadataCache.getFileCache(file)?.frontmatter,
+      this.settings.fmExcludeProperty
     );
   }
 

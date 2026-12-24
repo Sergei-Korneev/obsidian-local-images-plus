@@ -139,6 +139,7 @@ export interface ISettings {
   ImgCompressionType:string;
   ExcludedFoldersList:string;
   ExcludedFoldersListRegexp: string;
+  fmExcludeProperty: string;
   useMarkdownLinkFormat: boolean;
   processCanvas: boolean;
   UrlExcludeRegexps: string;
@@ -177,6 +178,7 @@ export const DEFAULT_SETTINGS: ISettings = {
   ImgCompressionType: "image/jpeg",
   ExcludedFoldersList: "",
   ExcludedFoldersListRegexp: "",
+  fmExcludeProperty: "lip-exclude",
   useMarkdownLinkFormat: false,
   processCanvas: true,
   UrlExcludeRegexps: "",

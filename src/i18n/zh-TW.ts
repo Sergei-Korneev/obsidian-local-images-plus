@@ -55,6 +55,11 @@ export default {
   "Excluded folders": "排除資料夾",
   "Excluded folders. New files in these folders will not be processed automatically.":
     "排除資料夾。這些資料夾中的新檔案不會被自動處理。",
+  "Frontmatter exclude property": "Frontmatter 排除屬性",
+  "Skip a note when this frontmatter property is true, for example lip-exclude: true. Automatic processing, paste, and batch localization skip the note. Download this image still works. Leave the name empty to disable.":
+    "當這篇筆記的該屬性為 true 時跳過，例如 lip-exclude: true。自動處理、貼上和批次本地化都會跳過。右鍵下載單張圖片仍然可用。屬性名留空則關閉。",
+  "This note is excluded by frontmatter property '{p}'.":
+    "這篇筆記被 frontmatter 屬性「{p}」排除。",
   "Image Quality": "圖片品質",
   "Image quality selection (30 to 100).": "圖片品質選擇 (30 到 100)。",
   "File size lower limit in Kb": "檔案大小下限 (KB)",
