@@ -15,6 +15,7 @@ import {
   attachmentDirForNote,
   replaceAttachmentFolderInLinks,
 } from "./noteRename";
+import { collectPendingNewAttachments } from "./pendingAttachments";
 
 import {
   imageTagProcessor,
@@ -81,7 +82,7 @@ export default class LocalImagesPlugin extends Plugin {
   private isProcessingTimer = false;
   newfCreated: Array<string> = [];
   noteModified: Array<TFile> = [];
-  newfMoveReq: boolean = true;
+  newfMoveReq: boolean = false;
   newfCreatedByDownloader: Array<string> = [];
   ctxMenuImageSrc: string = "";
   ctxMenuImageFile: TFile | null = null;
@@ -1407,174 +1408,169 @@ export default class LocalImagesPlugin extends Plugin {
       window.clearInterval(this.newfProcInt);
       this.newfProcInt = 0;
       this.newfMoveReq = false;
-      let itemcount = 0;
+
+      if (this.newfCreated.length === 0) {
+        return;
+      }
 
       for (const note of this.noteModified) {
         const metaCache = this.app.metadataCache.getFileCache(note);
-        let filedata = await this.app.vault.cachedRead(note);
-        const mdir = await getMDir(this.app, note, this.settings);
-        const obsmdir = await getMDir(this.app, note, this.settings, true);
         const embeds = metaCache?.embeds;
+        const obsmdir = await getMDir(this.app, note, this.settings, true);
+        const pendingEmbeds = collectPendingNewAttachments(
+          embeds,
+          obsmdir,
+          this.newfCreated,
+          this.newfCreatedByDownloader
+        );
+
+        if (pendingEmbeds.length === 0) {
+          continue;
+        }
 
         if (obsmdir != "" && !(await this.app.vault.adapter.exists(obsmdir))) {
-          if (!this.settings.DoNotCreateObsFolder) {
-            void this.ensureFolderExists(obsmdir);
-            this.Notify(
-              translate("You obsidian media folder set to {p}, and has been created by the plugin. Please, try again.", [obsmdir])
-            );
-            this.onRet();
-          }
-          return;
+          continue;
         }
 
-        if (embeds || MD_SEARCH_PATTERN.some((reg_p) => reg_p.test(filedata))) {
-          await this.ensureFolderExists(mdir);
+        let filedata = await this.app.vault.cachedRead(note);
+        const mdir = await getMDir(this.app, note, this.settings);
+        let itemcount = 0;
 
-          for (let el of embeds ?? []) {
-            logError(el);
+        for (const { embed: el, oldpath } of pendingEmbeds) {
+          logError(el);
 
-            const elBaseName = path.basename(el.link);
-            let oldpath = pathJoin([obsmdir, elBaseName]);
-            let oldtag = el.original;
+          const oldtag = el.original;
 
-            logError(this.newfCreated);
+          logError(this.newfCreated);
 
-            if (
-              (this.newfCreated.indexOf(el.link) != -1 ||
-                (obsmdir != "" &&
-                  (this.newfCreated.includes(oldpath) ||
-                    this.newfCreated.includes(el.link)))) &&
-              !this.newfCreatedByDownloader.includes(oldtag)
-            ) {
-              if (!(await this.app.vault.adapter.exists(oldpath))) {
-                logError(`Cannot find ${el.link} skipping...`);
-                continue;
-              }
+          if (!(await this.app.vault.adapter.exists(oldpath))) {
+            logError(`Cannot find ${el.link} skipping...`);
+            continue;
+          }
 
-              const samples = await readSamples(
-                this.app.vault.adapter,
-                oldpath
-              );
-              const oldMD5 = md5Sig(samples);
-              const fileExt = await getFileExt(samples[0], oldpath);
+          const samples = await readSamples(
+            this.app.vault.adapter,
+            oldpath
+          );
+          const oldMD5 = md5Sig(samples);
+          const fileExt = await getFileExt(samples[0], oldpath);
 
-              logError("oldext: " + fileExt);
+          logError("oldext: " + fileExt);
 
-              let newBinData: ArrayBuffer | null = null;
-              let contentHash: string = oldMD5;
-              let targetExt: string = path.extname(el.link);
-              if (!targetExt && fileExt && fileExt != "unknown") {
-                targetExt = "." + fileExt;
-              }
+          let newBinData: ArrayBuffer | null = null;
+          let contentHash: string = oldMD5;
+          let targetExt: string = path.extname(el.link);
+          if (!targetExt && fileExt && fileExt != "unknown") {
+            targetExt = "." + fileExt;
+          }
 
-              if (this.settings.PngToJpegLocal && fileExt == "png") {
-                const compExt =
-                  this.settings.ImgCompressionType == "image/webp"
-                    ? ".webp"
-                    : ".jpeg";
-                logError("Compressing image to " + compExt);
+          if (this.settings.PngToJpegLocal && fileExt == "png") {
+            const compExt =
+              this.settings.ImgCompressionType == "image/webp"
+                ? ".webp"
+                : ".jpeg";
+            logError("Compressing image to " + compExt);
 
-                newBinData = await blobToJpegArrayBuffer(
-                  await this.app.vault.adapter.readBinary(oldpath),
-                  this.settings.JpegQuality * 0.01,
-                  this.settings.ImgCompressionType
-                );
-                logError("newBinData: ");
-                logError(newBinData);
+            newBinData = await blobToJpegArrayBuffer(
+              await this.app.vault.adapter.readBinary(oldpath),
+              this.settings.JpegQuality * 0.01,
+              this.settings.ImgCompressionType
+            );
+            logError("newBinData: ");
+            logError(newBinData);
 
-                if (newBinData != null) {
-                  contentHash = md5Sig(extractSamples(newBinData));
-                  targetExt = compExt;
-                }
-              }
-
-              const nameCtx: FileNameCtx = {
-                md5: contentHash,
-                originalname: path.parse(el.link)?.name ?? "",
-                notename: note.basename,
-                date: moment().format(this.settings.DateFormat),
-                unique: Math.random().toString(16).slice(2),
-              };
-              const baseName = renderNameTemplate(
-                this.settings.FileNameTemplate,
-                nameCtx,
-                "file"
-              );
-
-              const resolved = await resolveUniqueName(
-                this.app.vault.adapter,
-                mdir,
-                baseName,
-                targetExt,
-                contentHash,
-                newBinData !== null
-                  ? { kind: "data", data: newBinData }
-                  : { kind: "file", path: oldpath }
-              );
-              const newpath = resolved.fileName;
-              const needWrite = resolved.needWrite;
-              let { pathWiki, pathMd, pathMdAngle } = await getRDir(
-                note,
-                this.settings,
-                newpath
-              );
-
-              if (!needWrite) {
-                if (oldpath != newpath) {
-                  logError(path.dirname(oldpath));
-                  logError("Deleting duplicate file: " + oldpath);
-                  await this.app.vault.adapter.remove(oldpath);
-                }
-              } else if (newpath != oldpath) {
-                logError(`renaming  ${oldpath}  to  ${newpath}`);
-                try {
-                  if (newBinData != null) {
-                    await this.app.vault.adapter.writeBinary(
-                      newpath,
-                      newBinData
-                    );
-                    await this.app.vault.adapter.remove(oldpath);
-                  } else {
-                    await this.app.vault.adapter.rename(oldpath, newpath);
-                  }
-                } catch (error) {
-                  logError(error);
-                }
-              }
-
-              // const vvv = MarkdownLinkParser(el.link);
-              const useMdLinks =
-                this.settings.useMarkdownLinkFormat ||
-                safeGetConfig(this.app.vault, "useMarkdownLinks", false);
-
-              let newtag = oldtag.replace(el.link, pathWiki);
-
-              if (useMdLinks) {
-                const mdLink = this.settings.useMarkdownLinkFormat
-                  ? `<${pathMdAngle}>`
-                  : pathMd;
-                newtag = oldtag.replace(encObsURI(el.link), mdLink);
-              }
-
-              filedata = filedata.replaceAll(oldtag, newtag);
-              itemcount++;
+            if (newBinData != null) {
+              contentHash = md5Sig(extractSamples(newBinData));
+              targetExt = compExt;
             }
           }
+
+          const nameCtx: FileNameCtx = {
+            md5: contentHash,
+            originalname: path.parse(el.link)?.name ?? "",
+            notename: note.basename,
+            date: moment().format(this.settings.DateFormat),
+            unique: Math.random().toString(16).slice(2),
+          };
+          const baseName = renderNameTemplate(
+            this.settings.FileNameTemplate,
+            nameCtx,
+            "file"
+          );
+
+          const resolved = await resolveUniqueName(
+            this.app.vault.adapter,
+            mdir,
+            baseName,
+            targetExt,
+            contentHash,
+            newBinData !== null
+              ? { kind: "data", data: newBinData }
+              : { kind: "file", path: oldpath }
+          );
+          const newpath = resolved.fileName;
+          const needWrite = resolved.needWrite;
+          let { pathWiki, pathMd, pathMdAngle } = await getRDir(
+            note,
+            this.settings,
+            newpath
+          );
+
+          if (!needWrite) {
+            if (oldpath != newpath) {
+              logError(path.dirname(oldpath));
+              logError("Deleting duplicate file: " + oldpath);
+              await this.app.vault.adapter.remove(oldpath);
+            }
+          } else if (newpath != oldpath) {
+            logError(`renaming  ${oldpath}  to  ${newpath}`);
+            try {
+              await this.ensureFolderExists(mdir);
+              if (newBinData != null) {
+                await this.app.vault.adapter.writeBinary(
+                  newpath,
+                  newBinData
+                );
+                await this.app.vault.adapter.remove(oldpath);
+              } else {
+                await this.app.vault.adapter.rename(oldpath, newpath);
+              }
+            } catch (error) {
+              logError(error);
+            }
+          }
+
+          // const vvv = MarkdownLinkParser(el.link);
+          const useMdLinks =
+            this.settings.useMarkdownLinkFormat ||
+            safeGetConfig(this.app.vault, "useMarkdownLinks", false);
+
+          let newtag = oldtag.replace(el.link, pathWiki);
+
+          if (useMdLinks) {
+            const mdLink = this.settings.useMarkdownLinkFormat
+              ? `<${pathMdAngle}>`
+              : pathMd;
+            newtag = oldtag.replace(encObsURI(el.link), mdLink);
+          }
+
+          filedata = filedata.replaceAll(oldtag, newtag);
+          itemcount++;
         }
+
         if (itemcount > 0) {
           await this.app.vault.modify(note, filedata);
           this.Notify(
             translate("{p} attachments for note {p} were processed.", [String(itemcount), note.path])
           );
-          itemcount = 0;
         }
       }
     } catch (e) {
       logError(e);
+    } finally {
       this.onRet();
+      this.isProcessingTimer = false;
     }
-    this.onRet();
-    this.isProcessingTimer = false;
   };
 
   private setTitleAsName = async () => {
@@ -1691,6 +1687,8 @@ export default class LocalImagesPlugin extends Plugin {
     this.noteModified = [];
     this.newfCreated = [];
     this.newfCreatedByDownloader = [];
+    this.newfMoveReq = false;
+    this.isProcessingTimer = false;
     logError(" unloaded.");
   }
 
@@ -1721,6 +1719,9 @@ export default class LocalImagesPlugin extends Plugin {
   }
 
   async ensureFolderExists(folderPath: string) {
+    if (!folderPath) {
+      return;
+    }
     try {
       await this.app.vault.createFolder(folderPath);
       return;
